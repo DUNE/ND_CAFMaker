@@ -424,8 +424,9 @@ namespace cafmaker
                                              const TruthMatcher */*truthMatcher*/) const
   {
     // TRandom3 seed of 0 means 'use current time', very nondeterministic
+    // We shift all seeds (from trigtime) by 1 to avoid hitting 0
     const auto seed_guarded = [](unsigned int seed){
-      return seed == 0U ? 1U : seed;
+      return seed + 1;
     };
     TRandom3 rng( seed_guarded(trigger.triggerTime_ns) );
 
