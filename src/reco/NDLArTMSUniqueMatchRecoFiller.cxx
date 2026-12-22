@@ -234,10 +234,10 @@ namespace cafmaker
       caf::SRTrack & joint_track = track_match.trk;
       const caf::SRTrack * lar_track = nullptr;
       if (Pandora) {
-         lar_track = &sr.nd.lar.pandora[larid.ixn].tracks[larid.idx];
+        lar_track = &sr.nd.lar.pandora[larid.ixn].tracks[larid.idx];
       } // if the Pandora flag is true, then the LAr tracks are listed within sr.nd.lar.pandora
       else {
-         lar_track = &sr.nd.lar.dlp[larid.ixn].tracks[larid.idx];
+        lar_track = &sr.nd.lar.dlp[larid.ixn].tracks[larid.idx];
       }     // otherwise, they're listed within sr.nd.lar.dlp
 
       const caf::SRTrack & tms_track = sr.nd.tms.ixn[tmsid.ixn].tracks[tmsid.idx];     // this is the TMS track
@@ -249,7 +249,28 @@ namespace cafmaker
       joint_track.Evis = lar_track->Evis + tms_track.Evis;
       joint_track.charge = tms_track.charge;
       joint_track.part = lar_track->part;        // Joint track inherits LAr track's reco particle ID
-
+      joint_track.truth = lar_track->truth;
+      joint_track.truthOverlap = lar_track->truthOverlap;
+      const std::vector<caf::TrueParticleID> TMS_truth = tms_track.truth;
+      if (TMS_truth.size() == 1) {
+        joint_track.truth.push_back(TMS_truth[0]);
+        joint_track.truthOverlap.push_back(NAN); // Right now, TMS track truth field only contains the primary particle, so tms_track->truth.size should be 1 and tms_track->truthOverlap should be empty
+      }
+      else if (TMS_truth.size() > 1) { // We expect at some point in the future the TMS track truth field will contain secondaries like the LAr track does. This handles that eventuality
+        if (TMS_truth.size() != tms_track.truthOverlap.size()) { // This shouldn't happen. If tms_track->truthOverlap is nonempty, it must be the same length as tms_track->truth
+          LOG.FATAL() << "Error: tms_track->truth and tms_track->truthOverlap are not the same size for TMS ixn " << tmsid.ixn << " idx " << tmsid.idx << "\n";
+          throw std::runtime_error("NDLArTMSUniqueMatchRecoFiller::Create_matches(): TMS track truth and truthOverlap incompatible"); 
+        }
+        else { // Provided the TMS track has a sensible truth and truthOverlap, this will append both to the one for the joint_track. Once the TMS tracks start storing secondaries, truthOverlap for a joint track
+               // sum to 2 instead of 1. You can tell when the truth vector starts counting TMS contributions instead of LAr contributions because the cumulative sum of truthOverlap will exceed 1
+          joint_track.truthOverlap.insert(joint_track.truthOverlap.end(), tms_track.truthOverlap.begin(), tms_track.truthOverlap.end());
+          joint_track.truth.insert(joint_track.truth.end(), tms_track.truth.begin(), tms_track.truth.end());
+        }
+      }
+      else { // This will only happen if the TMS track has an empty truth vector, which should not happen
+        LOG.FATAL() << "Error: tms_track.truth is empty for TMS ixn " << tmsid.ixn << " idx " << tmsid.idx << "\n";
+        throw std::runtime_error("NDLArTMSUniqueMatchRecoFiller::Create_matches(): TMS track truth empty");
+      }
       // TODO: The following values pertain to the dead region between LAr and TMS. They may not remain accurate as geometry changes. Long-term solution is to directly query the geometry file instead
       float gap_dist = sqrt(pow(tms_track.start.x - lar_track->end.x,2)+pow(tms_track.start.y - lar_track->end.y,2)+pow(tms_track.start.z - lar_track->end.z,2));
       double LArTMSGap = fTMSZLim1 - fLArZLim2;
@@ -259,7 +280,7 @@ namespace cafmaker
 
       // TODO: Split this straight line distance (gap_dist) into segments as it passes through each subsequent material - only the dead LAr has been implemented so far
       joint_track.len_gcm2 = (lar_track->len_cm + DeadLArFrac*gap_dist)*LArDen + tms_track.len_gcm2;
-      // TODO: add the rest of the joint_track attributes (qual, truth, truthOverlap)
+      // TODO: add the rest of the joint_track attributes (qual)
       double KE_mu = Muon_LAr_KE_Reco(joint_track.len_cm); // Gives muon kinetic energy in MeV
       float M_mu = 105.658; // Muon mass in MeV
       joint_track.E = KE_mu + M_mu;

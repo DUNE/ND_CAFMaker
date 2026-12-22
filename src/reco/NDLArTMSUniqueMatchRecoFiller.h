@@ -93,7 +93,7 @@ namespace cafmaker
       const double fLArZLim1 = 417.924;
       const double fLArZLim2 = 913.588;
 
-      const double fDeadLArEnd = 937; // End z-coordinate for LAr instrumented volume [cm], from https://github.com/DUNE/dune-tms/blob/main/src/TMS_Constants.h c. Sep. 16, 2026
+      const double fDeadLArEnd = 937; // End z-coordinate for LAr uninstrumented volume [cm], from https://github.com/DUNE/dune-tms/blob/main/src/TMS_Constants.h c. Sep. 16, 2026
 
   };
 }
